@@ -22,9 +22,30 @@ def test_devices_are_grouped_by_what_they_hang_off():
     assert u["1-3"]["kinds"] == ["keyboard", "mouse"] and u["1-3"]["usb"] == {"bus": 1, "port": "3", "id": "046d:c52b"}
     assert [e["path"] for e in u["1-3"]["evdev"]] == [demo.INPUT_LINKS["event5"], demo.INPUT_LINKS["event6"]]
     assert u["1-4"]["kinds"] == ["pad"]
-    assert u["0005:05ac:024f"]["usb"] is None                       # Bluetooth: evdev only
+    assert u["bt:dc:2c:26:0a:11:01"]["usb"] is None                 # Bluetooth: evdev only
     assert u["1-5"]["in_vm"] == 102                                  # VM 102's own keyboard stays its own
     assert not any("Power" in x["name"] for x in u.values())
+
+
+def test_bluetooth_is_known_by_its_address():
+    u = {x["id"]: x for x in _units()}
+    kb, mouse = u["bt:dc:2c:26:0a:11:01"], u["bt:e4:1a:2c:00:33:44"]
+    assert kb["bus"] == "bt" and kb["kinds"] == ["keyboard"] and kb["evdev"] == [{"kind": "keyboard", "path": "/dev/input/event9"}]
+    assert mouse["bus"] == "bt" and mouse["kinds"] == ["mouse"] and mouse["name"] == "MX Anywhere 3 Mouse"
+    assert u["1-3"]["bus"] == "usb"
+
+
+def test_two_alike_bluetooth_mice_are_two_rows():
+    two = demo.INPUT_DEVICES + """
+I: Bus=0005 Vendor=046d Product=b025 Version=0014
+N: Name="MX Anywhere 3 Mouse"
+S: Sysfs=/devices/virtual/misc/uhid/0005:046D:B025.0007/input/input13
+U: Uniq=E4:1A:2C:00:33:55
+H: Handlers=mouse3 event13
+B: EV=17
+"""
+    ids = [x["id"] for x in REAL_UNITS(REAL_PARSE(two), {}, {}, "demo", {}) if x["name"] == "MX Anywhere 3 Mouse"]
+    assert ids == ["bt:e4:1a:2c:00:33:44", "bt:e4:1a:2c:00:33:55"]
 
 
 def test_what_a_vm_already_has():

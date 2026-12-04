@@ -378,7 +378,7 @@ async def demo_discover(cfg, res, ips, host_ip=None):
 
 
 # The input devices of the demo host (/proc/bus/input/devices): a wireless receiver with a keyboard
-# and a mouse, an Xbox pad, a Bluetooth keyboard, and the keyboard VM 102 has of its own (usb0).
+# and a mouse, an Xbox pad, a Bluetooth keyboard and mouse, and the keyboard VM 102 has of its own (usb0).
 INPUT_DEVICES = """I: Bus=0003 Vendor=046d Product=c52b Version=0111
 N: Name="Logitech USB Receiver"
 P: Phys=usb-0000:00:14.0-3/input0
@@ -402,10 +402,19 @@ B: EV=20000b
 
 I: Bus=0005 Vendor=05ac Product=024f Version=0011
 N: Name="Keychron K2"
-P: Phys=
+P: Phys=00:1a:7d:da:71:13
 S: Sysfs=/devices/virtual/misc/uhid/0005:05AC:024F.0004/input/input9
+U: Uniq=DC:2C:26:0A:11:01
 H: Handlers=sysrq kbd leds event9
 B: EV=120013
+
+I: Bus=0005 Vendor=046d Product=b025 Version=0014
+N: Name="MX Anywhere 3 Mouse"
+P: Phys=00:1a:7d:da:71:13
+S: Sysfs=/devices/virtual/misc/uhid/0005:046D:B025.0006/input/input12
+U: Uniq=E4:1A:2C:00:33:44
+H: Handlers=mouse2 event12
+B: EV=17
 
 I: Bus=0003 Vendor=046d Product=c534 Version=0111
 N: Name="Logitech K270"

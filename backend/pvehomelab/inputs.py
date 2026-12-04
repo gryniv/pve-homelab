@@ -34,8 +34,11 @@ def _read(path, default=""):
         return default
 
 
+MACLIKE = re.compile(r"^([0-9a-f]{2}:){5}[0-9a-f]{2}$")
+
+
 def parse_devices(text):
-    """/proc/bus/input/devices -> [{name, phys, sysfs, event, kind, vendor, product, bus}]."""
+    """/proc/bus/input/devices -> [{name, phys, sysfs, event, kind, vendor, product, bus, uniq}]."""
     out = []
     for block in (text or "").strip().split("\n\n"):
         d = {}
@@ -64,7 +67,8 @@ def parse_devices(text):
         if not kind:
             continue
         out.append({"name": d["name"], "phys": d.get("phys", ""), "sysfs": d.get("sysfs", ""), "event": ev, "kind": kind,
-                    "vendor": d.get("vendor", "").lower(), "product": d.get("product", "").lower(), "bus": d.get("bus", "")})
+                    "vendor": d.get("vendor", "").lower(), "product": d.get("product", "").lower(), "bus": d.get("bus", ""),
+                    "uniq": d.get("uniq", "").lower()})
     return out
 
 
@@ -119,14 +123,17 @@ def vm_usb(conf_text, node, mappings):
 
 def units(devices, links, vm_confs, node, mappings):
     """Devices grouped by the USB device they hang off (a wireless receiver: one row for its keyboard
-    and mouse), each with what it is, its evdev nodes and which VM already has it.
+    and mouse), each with what it is, its evdev nodes and which VM already has it. A Bluetooth device
+    is known by its address ("bt:<mac>"): it has no by-id link, and its eventN changes on reconnecting.
     vm_confs: {vmid: config text}."""
     taken = {vmid: vm_usb(text, node, mappings) for vmid, text in vm_confs.items()}
     groups = {}
     for d in devices:
         parent = usb_parent(d["sysfs"])
-        key = parent or f"{d['bus']}:{d['vendor']}:{d['product']}"
-        u = groups.setdefault(key, {"id": key, "name": d["name"], "kinds": [], "evdev": [], "usb": None, "in_vm": None})
+        mac = d.get("uniq", "") if MACLIKE.match(d.get("uniq", "")) else ""
+        key = parent or (f"bt:{mac}" if mac else f"{d['bus']}:{d['vendor']}:{d['product']}")
+        bus = "usb" if parent else "bt" if mac or d["bus"] == "0005" else "other"
+        u = groups.setdefault(key, {"id": key, "name": d["name"], "kinds": [], "evdev": [], "usb": None, "in_vm": None, "bus": bus})
         if d["kind"] not in u["kinds"]:
             u["kinds"].append(d["kind"])
         u["evdev"].append({"kind": d["kind"], "path": links.get(d["event"], f"/dev/input/{d['event']}")})
