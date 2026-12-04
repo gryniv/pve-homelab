@@ -691,6 +691,9 @@ async def demo_reset(req):
     for vmid in list(A_app["app"]["input"].given) if "app" in A_app else []:
         A_app["app"]["input"].forget(vmid)
     if "app" in A_app:
+        A_app["app"]["owners"].reset()
+        A_app["app"]["owners"].running = set()   # nothing of ours is left in the demo's QEMU
+    if "app" in A_app:
         for sid in A_app["app"]["seats"].kiosk_seats():
             A_app["app"]["seats"].set(sid, shows="menu")
     await _refresh()

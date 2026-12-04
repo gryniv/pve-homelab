@@ -92,6 +92,7 @@ REGISTRY = [
     S("input.hotkey", "choice", "launch", choices=("ctrl-ctrl", "alt-alt", "shift-shift", "meta-meta", "scrolllock", "ctrl-scrolllock")),
     S("input.gamepads", "choice", "launch", choices=("usb", "off")),
     S("input.devices", "list", "launch", item="word"),
+    S("input.owners", "map", "launch", fields=(("vm", "vmid", True),)),
     # web services
     S("caddy.ct", "int", "services", lo=100, hi=999999999, null=True),
     S("caddy.admin", "str", "services", pattern=URL.pattern),
@@ -213,6 +214,8 @@ def _field(kind, v, maxlen=200):
         if isinstance(v, bool) or not str(v).isdigit() or not 1 <= int(v) <= 65535:
             raise Invalid("port")
         return int(v)
+    if kind == "vmid":
+        return _item("vmid", v)
     if kind == "int":
         if isinstance(v, bool) or not str(v).strip().isdigit() or int(v) > 100000:
             raise Invalid("number")

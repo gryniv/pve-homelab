@@ -20,6 +20,7 @@ from .seats import Power, Seats
 from .wolserver import WolServer
 from .budget import Limits
 from .inputs import Passer
+from .owners import Owners, Refused
 from .pve import PVE, TFA_KINDS, PVEError, TfaChallenge
 from .util import Cached, log, pvesh, run
 
@@ -1764,6 +1765,7 @@ async def on_startup(app):
     app["update"] = Cached(check_update, max(1, float(update.settings(cfg)["check_hours"])) * 3600, stale=True)
 
     app["seats"] = Seats(cfg)
+    app["owners"] = Owners(app)
     app["input"] = Passer(app)
     app["power"] = Power(app)
     app["limits"] = Limits(app)
@@ -1772,6 +1774,7 @@ async def on_startup(app):
     app["launcher"] = Launcher(app)
     app["tasks"] = [asyncio.create_task(app["stats"].loop()),
                     asyncio.create_task(app["launcher"].watch_loop()),
+                    asyncio.create_task(app["owners"].loop()),
                     asyncio.create_task(app["power"].loop()),
                     asyncio.create_task(app["limits"].loop()),
                     asyncio.create_task(housekeeping_loop(app)),

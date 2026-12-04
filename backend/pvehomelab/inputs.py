@@ -191,11 +191,13 @@ def grabbed(path):
 
 
 class Passer:
-    """Input handed to VMs: what was put where, and the watcher that brings it back."""
+    """The seat's input handed to VMs with a monitor: keyboards and mice go through the owners
+    (one group, given back together), gamepads are plugged in here; and the watcher that brings
+    it all back when QEMU lets the keyboards go (both Ctrl)."""
 
     def __init__(self, app):
         self.app = app
-        self.given = {}       # vmid -> {"seat", "objects": [ids], "devices": [ids], "keyboards": [paths]}
+        self.given = {}       # vmid -> {"seat", "devices": [ids of plugged gamepads]}
         self.watchers = {}
 
     def settings(self):
@@ -203,37 +205,30 @@ class Passer:
 
     async def give(self, sid, vmid, units_now):
         """Put the chosen devices of this host into VM `vmid`. Returns the names of what went in."""
-        cfg, node = self.settings(), self.app["cfg"]["node"]
+        cfg = self.settings()
         if cfg.get("mode", "evdev") == "off":
             return []
         chosen = cfg.get("devices") or "auto"
         picked = [u for u in units_now if not u["in_vm"] and (chosen == "auto" or u["id"] in chosen)]
-        objects, devices, keyboards, names = [], [], [], []
-        hotkey = cfg.get("hotkey", "ctrl-ctrl")
-        n = 0
+        owners = self.app["owners"]
+        names = await owners.give_group(sid, vmid, [u["id"] for u in picked if any(e["kind"] != "pad" for e in u["evdev"])],
+                                        units_now)
+        devices = []
         for u in picked:
-            for ev in u["evdev"]:
-                if ev["kind"] == "pad":
-                    continue
-                oid = f"phl{n}"
-                n += 1
-                opts = f"input-linux,id={oid},evdev={hmp(ev['path'])}"
-                if ev["kind"] == "keyboard":
-                    opts += f",grab_all=on,repeat=on,grab-toggle={hotkey}"
-                    keyboards.append(ev["path"])
-                await monitor(node, vmid, f"object_add {opts}")
-                objects.append(oid)
             if "pad" in u["kinds"] and u["usb"] and cfg.get("gamepads", "usb") == "usb":
                 did = f"phlpad{len(devices)}"
-                await monitor(node, vmid, f"device_add usb-host,hostbus={u['usb']['bus']},hostport={hmp(u['usb']['port'])},id={did}")
+                await monitor(self.app["cfg"]["node"], vmid,
+                              f"device_add usb-host,hostbus={u['usb']['bus']},hostport={hmp(u['usb']['port'])},id={did}")
                 devices.append(did)
-            names.append(u["name"])
-        if not objects and not devices:
+                if u["name"] not in names:
+                    names.append(u["name"])
+        if not names:
+            await owners.take_group(sid, units_now)
             return []
-        self.given[vmid] = {"seat": sid, "objects": objects, "devices": devices, "keyboards": keyboards}
+        self.given[vmid] = {"seat": sid, "devices": devices}
         self.app["seats"].set(sid, input=vmid)
         log.info("input of seat %s to VM %s: %s", sid, vmid, ", ".join(names))
-        if keyboards:
+        if owners.group_keyboards(sid):
             self.watchers[vmid] = asyncio.create_task(self._watch(vmid))
         return names
 
@@ -245,15 +240,10 @@ class Passer:
             w.cancel()
         if not g:
             return
-        node = self.app["cfg"]["node"]
-        for oid in g["objects"]:
-            try:
-                await monitor(node, vmid, f"object_del {oid}")
-            except Exception as e:
-                log.debug("object_del %s: %s", oid, e)
+        await self.app["owners"].take_group(g["seat"])
         for did in g["devices"]:
             try:
-                await monitor(node, vmid, f"device_del {did}")
+                await monitor(self.app["cfg"]["node"], vmid, f"device_del {did}")
             except Exception as e:
                 log.debug("device_del %s: %s", did, e)
         self.app["seats"].set(g["seat"], input="menu")
@@ -265,21 +255,24 @@ class Passer:
         log.info("input of seat %s back from VM %s", g["seat"], vmid)
 
     async def _watch(self, vmid, every=0.25):
-        """Both Ctrl in the VM: QEMU lets the keyboard go. Then the menu takes everything back."""
+        """Both Ctrl in the VM: QEMU lets the group's keyboards go. Then the menu takes everything back.
+        A Bluetooth keyboard asleep is not a release."""
         await asyncio.sleep(1.0)   # QEMU takes the grab right after object_add
         loop = asyncio.get_running_loop()
         while vmid in self.given:
-            kbs = self.given[vmid]["keyboards"]
-            held = await loop.run_in_executor(None, lambda: any(self.grabbed(p) for p in kbs))
-            if not held:
-                await self.take_back(vmid)
-                return
+            kbs = self.app["owners"].group_keyboards(self.given[vmid]["seat"])
+            if kbs:
+                held = await loop.run_in_executor(None, lambda: any(self.grabbed(p) for p in kbs))
+                if not held:
+                    await self.take_back(vmid)
+                    return
             await asyncio.sleep(every)
 
     grabbed = staticmethod(grabbed)
 
     def forget(self, vmid):
         """The VM stopped: what was in it went with QEMU."""
+        self.app["owners"].vm_stopped(vmid)
         g = self.given.pop(vmid, None)
         w = self.watchers.pop(vmid, None)
         if w:
