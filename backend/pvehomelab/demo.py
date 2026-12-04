@@ -435,6 +435,7 @@ INPUT_LINKS = {"event5": "/dev/input/by-id/usb-Logitech_USB_Receiver-event-kbd",
                "event7": "/dev/input/by-id/usb-Microsoft_Controller-event-joystick"}
 QEMU_LOG = []      # (vmid, command) sent to QEMU's monitor
 GRABBED = set()    # evdev nodes QEMU holds
+QEMU_OBJECTS = {}  # (vmid, object id) -> evdev node
 
 
 def demo_units(node):
@@ -444,10 +445,13 @@ def demo_units(node):
 
 async def demo_monitor(node, vmid, command):
     QEMU_LOG.append((vmid, command))
-    if command.startswith("object_add input-linux") and "grab-toggle" in command:
-        GRABBED.add(command.split("evdev=", 1)[1].split(",")[0])
+    if command.startswith("object_add input-linux"):
+        opts = dict(p.split("=", 1) for p in command.split(" ", 1)[1].split(",")[1:] if "=" in p)
+        QEMU_OBJECTS[(vmid, opts["id"])] = opts["evdev"]
+        if "grab-toggle" in opts:
+            GRABBED.add(opts["evdev"])
     if command.startswith("object_del"):
-        GRABBED.clear()
+        GRABBED.discard(QEMU_OBJECTS.pop((vmid, command.split()[1]), None))
     return ""
 
 
@@ -683,6 +687,7 @@ async def demo_reset(req):
     STATE.update(weather="", update=True, added=[], fail=None, apt_checked=APT_CHECKED)
     QEMU_LOG.clear()
     GRABBED.clear()
+    QEMU_OBJECTS.clear()
     for vmid in list(A_app["app"]["input"].given) if "app" in A_app else []:
         A_app["app"]["input"].forget(vmid)
     if "app" in A_app:
