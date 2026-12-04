@@ -323,7 +323,7 @@ function journal() {
     <div class="llist">${rows || `<p class="ok" style="margin:.4em 0">${t('log.empty')}</p>`}</div>`);
 }
 
-const UI_SCALES = [80, 90, 100, 110, 125, 140, 160];
+const UI_SCALES = [30, 40, 50, 60, 70, 80, 90, 100, 110, 125, 140, 160];
 const UI_TOASTS = [2, 3, 5, 8];
 
 const views = {

@@ -107,3 +107,9 @@ def test_interface_settings_keep_to_their_choices():
     bad = prefs._merge(prefs.DEFAULT, {"ui": {"scale": 9000, "motion": "wild", "clock": 12, "toast_sec": True, "confirm": "yes"}})["ui"]
     assert bad == prefs.DEFAULT["ui"]
     assert prefs._merge(prefs.DEFAULT, {"ui": "junk"})["ui"] == prefs.DEFAULT["ui"]
+
+
+def test_the_interface_can_be_made_small():
+    for n in (30, 40, 50, 60, 70):
+        assert prefs._merge(prefs.DEFAULT, {"ui": {"scale": n}})["ui"]["scale"] == n
+    assert prefs._merge(prefs.DEFAULT, {"ui": {"scale": 20}})["ui"]["scale"] == prefs.DEFAULT["ui"]["scale"]
