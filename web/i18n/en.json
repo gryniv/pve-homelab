@@ -644,5 +644,6 @@
   "dev.open_menu": "Open the menu",
   "dev.off": "Keyboards and mice don't go into systems on this host. An admin turns it on in Settings → System.",
   "dev.empty": "No keyboards or mice on the host. Pair one with bluetoothctl or plug it in.",
-  "dev.phone": "Move them from a phone"
+  "dev.phone": "Move them from a phone",
+  "dev.phone_kiosk": "From a phone: the menu's address with /devices at the end"
 }
