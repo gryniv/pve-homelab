@@ -141,7 +141,7 @@ def _looks(v):
 
 
 UI_CHOICES = {"motion": ("full", "calm"), "clock": ("24", "12"), "date": ("long", "short", "iso")}
-UI_RANGES = {"scale": (70, 160), "toast_sec": (2, 15)}
+UI_RANGES = {"scale": (30, 160), "toast_sec": (2, 15)}
 
 
 def _ui(v, base):
