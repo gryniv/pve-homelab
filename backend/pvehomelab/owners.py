@@ -100,7 +100,7 @@ class Owners:
                 "default": self.defaults().get(dev_id), "in_vm": u.get("in_vm")}
 
     def rows(self):
-        return sorted((self.row(i) for i in self.state), key=lambda r: (not r["connected"], r["name"].lower(), r["id"]))
+        return sorted((self.row(i) for i in self.state), key=lambda r: (r["why"] == "own", not r["connected"], r["name"].lower(), r["id"]))
 
     # ---------- changes ----------
     async def reconcile(self, units=None, running=None):
