@@ -30,12 +30,17 @@ async def pvesh(endpoint, /, **params):
     return json.loads(await run(*args, timeout=20) or "null")
 
 
-async def pvesh_create(endpoint, /, **params):
-    """`pvesh create` as root (POST), e.g. a command to a VM's QEMU monitor."""
+async def pvesh_create(endpoint, /, timeout=20, **params):
+    """`pvesh create` as root (POST), e.g. a command to a VM's QEMU monitor. A task (a VM's start)
+    runs inside pvesh, and goes when pvesh is killed at `timeout`; its output is the task's log, not JSON."""
     args = ["pvesh", "create", endpoint, "--output-format", "json"]
     for k, v in params.items():
         args += [f"--{k}", str(v)]
-    return json.loads(await run(*args, timeout=20) or "null")
+    out = await run(*args, timeout=timeout) or "null"
+    try:
+        return json.loads(out)
+    except ValueError:
+        return out.strip()
 
 
 class Cached:

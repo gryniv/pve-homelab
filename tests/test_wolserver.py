@@ -66,3 +66,48 @@ async def test_a_busy_gpu_says_no(client, listening):
     demo.WORLD[100].update(status="running", hostpci={0: "mapping=rtx,pcie=1"})   # VM 100 holds the RTX
     client.server.app["resources"].invalidate()
     assert await srv.packet(PACKET, "192.168.8.20") is None and started == []
+
+
+async def test_packets_at_once_start_it_once(client, listening, monkeypatch):
+    """Moonlight sends several packets together: one start, not one each."""
+    import asyncio
+    srv, started = listening
+    real = srv.app["running"]
+
+    async def slow(fresh=False):      # on the host this asks pvesh: the other packets come in meanwhile
+        await asyncio.sleep(0.05)
+        return await real(fresh)
+    srv.app._state["running"] = slow
+
+    async def slow_start(endpoint, /, **kw):  # a start takes seconds; the VM is not "running" until it ends
+        started.append(endpoint)
+        await asyncio.sleep(0.2)
+        demo.WORLD[102]["status"] = "running"
+    monkeypatch.setattr(wolserver, "pvesh_create", slow_start)
+    got = await asyncio.gather(*(srv.packet(PACKET, "192.168.8.20") for _ in range(4)))
+    assert sorted(got, key=str) == [102, None, None, None] and len(started) == 1
+
+
+async def test_a_slow_start_is_waited_for(client, listening, monkeypatch):
+    """A GPU VM's hookscript may take long before QEMU starts: the start is not cut at 20 s."""
+    srv, started = listening
+    seen = {}
+
+    async def start(endpoint, /, timeout=20, **kw):
+        seen["timeout"] = timeout
+        demo.WORLD[102]["status"] = "running"
+    monkeypatch.setattr(wolserver, "pvesh_create", start)
+    assert await srv.packet(PACKET, "192.168.8.20") == 102 and seen["timeout"] >= 180
+
+
+async def test_a_failed_start_is_told_and_may_be_tried_again(client, listening, monkeypatch, caplog):
+    srv, started = listening
+    calls = []
+
+    async def fail(endpoint, /, **kw):
+        calls.append(endpoint)
+        raise RuntimeError("can't lock file '/var/lock/qemu-server/lock-102.conf' - got timeout")
+    monkeypatch.setattr(wolserver, "pvesh_create", fail)
+    assert await srv.packet(PACKET, "192.168.8.20") is None
+    assert "Wake-on-LAN for VM 102" in caplog.text and "got timeout" in caplog.text
+    assert await srv.packet(PACKET, "192.168.8.20") is None and len(calls) == 2    # not held back a minute
