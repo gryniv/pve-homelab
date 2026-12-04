@@ -380,6 +380,7 @@ const views = {
       ${grp('set.systems.launch', `${seg('gpuSeg', p.launch.gpu, [['auto', t('set.launch.gpu_auto')], ['igpu', t('set.launch.gpu_igpu')]])}
         <p class="lead" style="margin:.6em 0 0">${esc(t('set.launch.lead'))}</p>${tgl('pAsk', p.launch.ask, 'set.launch.ask', 'set.launch.ask_sub')}`)}
       ${app.pub().input?.mode !== 'off' && !app.pub().seat.remote ? grp('set.input.title', `${tgl('pInput', p.launch.pass_input, 'set.input.pass', 'set.input.pass_sub')}${inputList()}`) : ''}
+      ${app.pub().input?.mode !== 'off' && app.pub().seat.remote ? grp('dev.title', `<a class="btn ghost" href="/devices">${icon('i-ext')}${esc(t('dev.phone'))}</a>`) : ''}
       ${orderEditor('systems', app.systems(), p, (p.hidden_systems || []).map(String),
         (x) => `<span class="nm">${esc(x.name)}<small>VM ${x.vmid} · ${esc(t(x.status === 'running' ? 'guest.running' : 'guest.stopped'))}</small></span>`)}`;
   },
@@ -422,23 +423,37 @@ const views = {
   },
 };
 
-// The keyboards, mice and gamepads of this host: which go into systems, which a VM has of its own.
+// The keyboards, mice and gamepads of this host: which go with the monitor, which a VM has of its own,
+// and who has each keyboard and mouse now (the host or a running system), switched right here.
 let inputs = null;
+let devs = null;
 function inputList() {
   if (!inputs) {
     inputs = { pending: true };
-    app.api.get('/api/input').then((r) => { inputs = r; if (current === 'systems') render(); }).catch(() => { inputs = { units: [] }; });
+    Promise.all([app.api.get('/api/input'), app.api.get('/api/devices').catch(() => null)])
+      .then(([r, d]) => { inputs = r; devs = d; if (current === 'systems') render(); })
+      .catch(() => { inputs = { units: [] }; });
     return `<p class="mute">…</p>`;
   }
   if (inputs.pending) return `<p class="mute">…</p>`;
   const admin = app.isAdmin();
   const kinds = (u) => u.kinds.map((k) => t('set.input.kind_' + k)).join(' + ');
+  const rowOf = (id) => devs?.devices.find((d) => d.id === id);
+  const places = devs ? [{ owner: 'host', name: t('dev.host'), can: true },
+    ...devs.systems.filter((s) => s.running).map((s) => ({ owner: s.vmid, name: s.name, can: s.can }))] : [];
+  const owner = (u) => {
+    const d = rowOf(u.id);
+    if (!d || d.why === 'own' || devs.mode === 'off') return '';
+    return `<div class="seg devseg">${places.map((p) => `<button type="button" data-devown="${esc(u.id)}" data-to="${p.owner}"
+      aria-pressed="${d.owner === p.owner}" ${!p.can && d.owner !== p.owner ? 'disabled' : ''}>${esc(p.name)}</button>`).join('')}</div>`;
+  };
   return `<ul class="inlist">${inputs.units.map((u) => `<li>
-      <span class="nm">${esc(u.name)}<small>${esc(kinds(u))} · <code>${esc(u.id)}</code>${u.usb ? '' : ` · ${esc(t('set.input.no_usb'))}`}</small></span>
+      <span class="nm">${esc(u.name)}<small>${esc(kinds(u))} · <code>${esc(u.id)}</code>${u.usb ? '' : ` · ${esc(t('set.input.no_usb'))}`}</small>${owner(u)}</span>
       ${u.in_vm ? `<span class="pill dim">${esc(t('set.input.in_vm', { vm: u.in_vm }))}</span>`
         : admin ? `<span class="sw"><input type="checkbox" data-inunit="${esc(u.id)}" ${u.chosen ? 'checked' : ''} aria-label="${esc(u.name)}"><i></i></span>`
         : `<span class="pill ${u.chosen ? 'here' : 'dim'}">${esc(t(u.chosen ? 'set.input.goes' : 'set.input.stays'))}</span>`}</li>`).join('')}</ul>
-    <p class="lead hint">${icon('i-info')}${esc(t('set.input.hint', { keys: t('launch.hotkey_' + (inputs.hotkey || 'ctrl-ctrl')) }))}</p>`;
+    <p class="lead hint">${icon('i-info')}${esc(t('set.input.hint', { keys: t('launch.hotkey_' + (inputs.hotkey || 'ctrl-ctrl')) }))}</p>
+    ${devs ? `<p class="lead hint">${icon('i-ext')}${esc(t('dev.phone_kiosk'))}</p>` : ''}`;
 }
 
 // A copy of the menu's settings: download one, or choose one and put back the parts you tick.
@@ -513,6 +528,13 @@ function bind(p) {
   const chk = (id, fn) => { const el = $('#' + id); if (el) el.onchange = () => fn(el.checked); };
   // keyboard and mouse for systems
   chk('pInput', (on) => save({ launch: { ...p.launch, pass_input: on } }));
+  $$('[data-devown]').forEach((b) => (b.onclick = async () => {
+    const to = b.dataset.to === 'host' ? 'host' : Number(b.dataset.to);
+    try {
+      devs = await app.api.post(`/api/devices/${encodeURIComponent(b.dataset.devown)}/owner`, { owner: to });
+      render();
+    } catch (e) { toast(e.message, true); }
+  }));
   $$('[data-inunit]').forEach((c) => (c.onchange = async () => {
     const all = $$('[data-inunit]');
     const picked = all.filter((x) => x.checked).map((x) => x.dataset.inunit);

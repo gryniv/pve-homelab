@@ -378,7 +378,7 @@ async def demo_discover(cfg, res, ips, host_ip=None):
 
 
 # The input devices of the demo host (/proc/bus/input/devices): a wireless receiver with a keyboard
-# and a mouse, an Xbox pad, a Bluetooth keyboard, and the keyboard VM 102 has of its own (usb0).
+# and a mouse, an Xbox pad, a Bluetooth keyboard and mouse, and the keyboard VM 102 has of its own (usb0).
 INPUT_DEVICES = """I: Bus=0003 Vendor=046d Product=c52b Version=0111
 N: Name="Logitech USB Receiver"
 P: Phys=usb-0000:00:14.0-3/input0
@@ -402,10 +402,19 @@ B: EV=20000b
 
 I: Bus=0005 Vendor=05ac Product=024f Version=0011
 N: Name="Keychron K2"
-P: Phys=
+P: Phys=00:1a:7d:da:71:13
 S: Sysfs=/devices/virtual/misc/uhid/0005:05AC:024F.0004/input/input9
+U: Uniq=DC:2C:26:0A:11:01
 H: Handlers=sysrq kbd leds event9
 B: EV=120013
+
+I: Bus=0005 Vendor=046d Product=b025 Version=0014
+N: Name="MX Anywhere 3 Mouse"
+P: Phys=00:1a:7d:da:71:13
+S: Sysfs=/devices/virtual/misc/uhid/0005:046D:B025.0006/input/input12
+U: Uniq=E4:1A:2C:00:33:44
+H: Handlers=mouse2 event12
+B: EV=17
 
 I: Bus=0003 Vendor=046d Product=c534 Version=0111
 N: Name="Logitech K270"
@@ -426,6 +435,7 @@ INPUT_LINKS = {"event5": "/dev/input/by-id/usb-Logitech_USB_Receiver-event-kbd",
                "event7": "/dev/input/by-id/usb-Microsoft_Controller-event-joystick"}
 QEMU_LOG = []      # (vmid, command) sent to QEMU's monitor
 GRABBED = set()    # evdev nodes QEMU holds
+QEMU_OBJECTS = {}  # (vmid, object id) -> evdev node
 
 
 def demo_units(node):
@@ -435,10 +445,13 @@ def demo_units(node):
 
 async def demo_monitor(node, vmid, command):
     QEMU_LOG.append((vmid, command))
-    if command.startswith("object_add input-linux") and "grab-toggle" in command:
-        GRABBED.add(command.split("evdev=", 1)[1].split(",")[0])
+    if command.startswith("object_add input-linux"):
+        opts = dict(p.split("=", 1) for p in command.split(" ", 1)[1].split(",")[1:] if "=" in p)
+        QEMU_OBJECTS[(vmid, opts["id"])] = opts["evdev"]
+        if "grab-toggle" in opts:
+            GRABBED.add(opts["evdev"])
     if command.startswith("object_del"):
-        GRABBED.clear()
+        GRABBED.discard(QEMU_OBJECTS.pop((vmid, command.split()[1]), None))
     return ""
 
 
@@ -674,8 +687,12 @@ async def demo_reset(req):
     STATE.update(weather="", update=True, added=[], fail=None, apt_checked=APT_CHECKED)
     QEMU_LOG.clear()
     GRABBED.clear()
+    QEMU_OBJECTS.clear()
     for vmid in list(A_app["app"]["input"].given) if "app" in A_app else []:
         A_app["app"]["input"].forget(vmid)
+    if "app" in A_app:
+        A_app["app"]["owners"].reset()
+        A_app["app"]["owners"].running = set()   # nothing of ours is left in the demo's QEMU
     if "app" in A_app:
         for sid in A_app["app"]["seats"].kiosk_seats():
             A_app["app"]["seats"].set(sid, shows="menu")

@@ -20,6 +20,7 @@ from .seats import Power, Seats
 from .wolserver import WolServer
 from .budget import Limits
 from .inputs import Passer
+from .owners import Owners, Refused
 from .pve import PVE, TFA_KINDS, PVEError, TfaChallenge
 from .util import Cached, log, pvesh, run
 
@@ -1406,6 +1407,117 @@ async def input_devices(req):
                               "units": [{**u, "chosen": not chosen or u["id"] in chosen} for u in units], "given": given})
 
 
+# ---------- devices: who has each keyboard and mouse ----------
+REFUSED = {"off": "devices_off", "unknown device": "device_unknown", "own": "device_own", "not running": "vm_not_running"}
+
+
+async def _devices(req, s):
+    """The devices with their owners, and the VMs this user sees (with VM.Console on each: can)."""
+    o, pve = req.app["owners"], req.app["pve"]
+    if o.running is None or not o.state:
+        await o.reconcile()
+    vms = sorted((g for (kind, _), g in (await visible_guests(req, s)).items() if kind == "qemu"), key=lambda g: g["vmid"])
+    can = await asyncio.gather(*(pve.can(s["ticket"], f"/vms/{g['vmid']}", "VM.Console") for g in vms))
+    cfg = req.app["cfg"].get("input") or {}
+    return {"mode": cfg.get("mode", "evdev"), "hotkey": cfg.get("hotkey", "ctrl-ctrl"),
+            "admin": await pve.can(s["ticket"], "/", "Sys.Modify"), "devices": o.rows(),
+            "systems": [{"vmid": g["vmid"], "name": g.get("name") or str(g["vmid"]), "running": g.get("status") == "running",
+                         "can": bool(c)} for g, c in zip(vms, can)]}
+
+
+@routes.get("/api/devices")
+async def devices_list(req):
+    s = await session(req)
+    return web.json_response(await _devices(req, s))
+
+
+@routes.post("/api/devices/{id}/owner")
+async def devices_owner(req):
+    """{"owner": "host" | vmid}: the device to the host or into a running VM, by hand. Takes VM.Console
+    on the VM it goes to and on the VM it leaves."""
+    s = await session(req)
+    dev_id, o = req.match_info["id"], req.app["owners"]
+    try:
+        body = await req.json()
+    except ValueError:
+        body = None
+    to = body.get("owner") if isinstance(body, dict) else None
+    if to != "host":
+        if isinstance(to, bool) or not str(to).isdigit():
+            raise web.HTTPBadRequest(text='{"owner": "host" | vmid} expected')
+        to = int(to)
+        seen = await visible_guests(req, s)
+        if ("qemu", to) not in seen:
+            raise PVEError(409 if any(v == to for _, v in seen) else 403,
+                           i18n._("vm_not_running" if any(v == to for _, v in seen) else "forbidden"))
+        await require(req, s, "VM.Console", f"/vms/{to}")
+    st = o.state.get(dev_id)
+    if st and st["owner"] != "host":
+        await require(req, s, "VM.Console", f"/vms/{st['owner']}")
+    try:
+        await o.set_owner(dev_id, to)
+    except Refused as e:
+        raise PVEError(e.status, i18n._(REFUSED.get(str(e), "devices_off")))
+    log.info("%s: device %s to %s by %s", req.app["cfg"]["node"], dev_id, to, s["user"])
+    return web.json_response(await _devices(req, s))
+
+
+@routes.put("/api/devices/{id}/default")
+async def devices_default(req):
+    """{"vm": vmid | null}: the device's default system (input.owners), for admins."""
+    s = await session(req)
+    await require(req, s, "Sys.Modify")
+    dev_id = req.match_info["id"]
+    try:
+        body = await req.json()
+    except ValueError:
+        body = None
+    if not isinstance(body, dict) or "vm" not in body:
+        raise web.HTTPBadRequest(text='{"vm": vmid | null} expected')
+    owners_map = dict((req.app["cfg"].get("input") or {}).get("owners") or {})
+    if body["vm"] is None:
+        owners_map.pop(dev_id, None)
+    else:
+        owners_map[dev_id] = {"vm": body["vm"]}
+    _, errors = settings.change({"input.owners": owners_map})
+    if errors:
+        return web.json_response({"error": "; ".join(errors.values()), "errors": errors}, status=400)
+    apply_settings(req.app, ["input.owners"])
+    await req.app["owners"].reconcile()
+    log.info("device %s: default system %s, by %s", dev_id, body["vm"], s["user"])
+    return web.json_response(await _devices(req, s))
+
+
+@routes.get("/api/devices/events")
+async def devices_events(req):
+    """Server-sent events: something about the devices changed (read /api/devices again)."""
+    await session(req)
+    o = req.app["owners"]
+    resp = web.StreamResponse(headers={"Content-Type": "text/event-stream", "Cache-Control": "no-cache"})
+    await resp.prepare(req)
+    q = o.subscribe()
+    stop = req.app["stopping"]
+    try:
+        await resp.write(b"data: {}\n\n")
+        while not stop.is_set():
+            try:
+                await asyncio.wait_for(q.get(), 15)
+                await resp.write(b"data: {}\n\n")
+            except asyncio.TimeoutError:
+                await resp.write(b": still here\n\n")
+    except (ConnectionResetError, ConnectionError, asyncio.CancelledError):
+        pass
+    finally:
+        o.unsubscribe(q)
+    return resp
+
+
+@routes.get("/devices")
+async def devices_page(req):
+    """The page to move keyboards and mice, made for a phone."""
+    return web.FileResponse(os.path.join(config.WEB_DIR, "devices.html"))
+
+
 @routes.post("/api/launch")
 async def launch(req):
     s = await session(req)
@@ -1764,6 +1876,7 @@ async def on_startup(app):
     app["update"] = Cached(check_update, max(1, float(update.settings(cfg)["check_hours"])) * 3600, stale=True)
 
     app["seats"] = Seats(cfg)
+    app["owners"] = Owners(app)
     app["input"] = Passer(app)
     app["power"] = Power(app)
     app["limits"] = Limits(app)
@@ -1772,6 +1885,7 @@ async def on_startup(app):
     app["launcher"] = Launcher(app)
     app["tasks"] = [asyncio.create_task(app["stats"].loop()),
                     asyncio.create_task(app["launcher"].watch_loop()),
+                    asyncio.create_task(app["owners"].loop()),
                     asyncio.create_task(app["power"].loop()),
                     asyncio.create_task(app["limits"].loop()),
                     asyncio.create_task(housekeeping_loop(app)),

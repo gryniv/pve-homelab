@@ -8,7 +8,7 @@ Plug a monitor into your Proxmox VE host and get a beautiful sign-in screen, a l
 of your homelab, your web services one click away, and a launcher that boots your desktop VMs
 straight onto the GPU that monitor is wired to.
 
-![version](https://img.shields.io/badge/version-0.9.0-ff8a3d)
+![version](https://img.shields.io/badge/version-0.10.0-ff8a3d)
 ![Proxmox VE](https://img.shields.io/badge/Proxmox%20VE-8%20%7C%209-e57000)
 ![python](https://img.shields.io/badge/python-3.10%2B-3776ab)
 ![no build step](https://img.shields.io/badge/frontend-no%20build%20step-4cc9f0)
@@ -91,6 +91,17 @@ signed in, so each person sees and controls exactly what PVE allows them to.
   alone. A tick in the launch dialog, a default in *Settings → Systems*, the devices and the hotkey in
   *Settings → System*. It takes `VM.Console` on the VM. `tools/input_probe.py` lists the host's
   devices and tries lending them to a VM for a few seconds.
+- **Keyboards and mice, each where you want it** (Bluetooth too). Every keyboard and mouse of the
+  host is with the host or with one running system, and moves in a tap, without pairing again or
+  restarting anything: from a phone at `/devices` on the menu's address (*Sit at* moves all of them,
+  each one also alone) or from *Settings → Systems* on the host. A device may have a **default
+  system**: while that system runs, the device is in it. Pair Bluetooth devices with the host once
+  (`bluetoothctl`: `pair`, `trust`, `connect`); one that falls asleep goes back to the same system when
+  it wakes. Inside, Windows and Linux see an ordinary keyboard and mouse with no drivers to install;
+  the maker's own app (battery level, extra buttons set up in it, switching between computers) does
+  not reach them. A keyboard given alone comes back with its hotkey (both Ctrl). Moving a device
+  takes `VM.Console` on the system it leaves and the one it goes to; defaults are for admins
+  (`input.owners`). `tools/input_probe.py --owners` shows what is in each VM now.
 - **Time limits of systems** (a child's VM): the hours it may run and minutes a day (`limits:`,
   *Settings → System → Limits*). Ten and two minutes before the end its monitor shows the menu's
   countdown for a few seconds; then the VM shuts down, and stops after the grace minutes. The limit
