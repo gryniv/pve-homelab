@@ -51,7 +51,7 @@ async def test_finding_and_pairing_headphones():
     assert [d["name"] for d in found["devices"]] == ["MX Master 4 M", "Sony WH-1000XM5"]
     await b.pair("88:c9:e8:11:22:33")
     asked = [c for c in f.calls if c[-2:] != ("info", "88:C9:E8:11:22:33")]
-    assert ("--agent", "NoInputNoOutput", "--timeout", "40", "pair", "88:C9:E8:11:22:33") in asked
+    assert asked.index(("pairable", "on")) < asked.index(("--agent", "NoInputNoOutput", "--timeout", "40", "pair", "88:C9:E8:11:22:33"))
     assert ("trust", "88:C9:E8:11:22:33") in asked and ("--timeout", "20", "connect", "88:C9:E8:11:22:33") in asked
 
 
@@ -68,3 +68,8 @@ async def test_a_failure_says_what_bluez_said():
         return ""
     with pytest.raises(bt.BtError, match="br-connection-profile-unavailable"):
         await bt.Bluetooth(run).connect(MX)
+
+
+async def test_nameless_neighbours_are_left_out():
+    f = Fake(devices=f"Device {MX} MX Master 4 M\nDevice C8:5A:CF:12:90:3C C8-5A-CF-12-90-3C\nDevice 0C:EC:80:9B:45:50 \n")
+    assert [d["mac"] for d in (await bt.Bluetooth(f).state())["devices"]] == [MX]
