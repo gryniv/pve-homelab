@@ -12,6 +12,7 @@ import re
 from .util import run as _run
 
 MAC = re.compile(r"^[0-9A-Fa-f]{2}(:[0-9A-Fa-f]{2}){5}$")
+NAMELESS = re.compile(r"^$|^[0-9A-Fa-f]{2}(-[0-9A-Fa-f]{2}){5}$")
 FAILED = re.compile(r"^(Failed .*|.*org\.bluez\.Error.*|No default controller available|Device .* not available)$", re.M)
 
 
@@ -70,6 +71,8 @@ class Bluetooth:
                    "discovering": _flag(a.get("Discovering", ""))}
         devices = []
         for dmac, name in parse_devices(await self.run("bluetoothctl", "devices", timeout=10, check=False)):
+            if NAMELESS.match(name or ""):
+                continue        # a neighbour's device that says no name: nothing anyone would pair from here
             i = parse_info(await self.run("bluetoothctl", "info", dmac, timeout=10, check=False))
             battery = re.search(r"\((\d+)\)", i.get("Battery Percentage", ""))
             devices.append({"mac": dmac, "name": i.get("Alias") or i.get("Name") or name, "icon": i.get("Icon", ""),
@@ -87,6 +90,8 @@ class Bluetooth:
 
     async def pair(self, mac):
         mac = check_mac(mac)
+        # a keyboard asks for a secure pairing itself: an adapter that is not pairable turns it down
+        await self._ctl("pairable", "on")
         await self._ctl("--agent", "NoInputNoOutput", "--timeout", "40", "pair", mac, timeout=40)
         await self._ctl("trust", mac)
         await self.connect(mac)
