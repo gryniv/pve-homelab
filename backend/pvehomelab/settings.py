@@ -93,6 +93,7 @@ REGISTRY = [
     S("input.gamepads", "choice", "launch", choices=("usb", "off")),
     S("input.devices", "list", "launch", item="word"),
     S("input.owners", "map", "launch", fields=(("vm", "vmid", True),)),
+    S("usb.owners", "map", "launch", fields=(("vm", "vmid", True),)),
     # web services
     S("caddy.ct", "int", "services", lo=100, hi=999999999, null=True),
     S("caddy.admin", "str", "services", pattern=URL.pattern),

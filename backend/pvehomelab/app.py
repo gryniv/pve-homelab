@@ -1,4 +1,5 @@
 import asyncio
+import faulthandler
 import glob
 import ipaddress
 import json
@@ -21,6 +22,8 @@ from .wolserver import WolServer
 from .budget import Limits
 from .inputs import Passer
 from .owners import Owners, Refused
+from .usb import UsbOwners
+from .bt import Bluetooth, BtError
 from .pve import PVE, TFA_KINDS, PVEError, TfaChallenge
 from .util import Cached, log, pvesh, run
 
@@ -216,6 +219,14 @@ def feature_of(method, path):
         elif path == where or path.startswith(where if where.endswith("/") else where + "/"):
             return name
     return None
+
+
+@web.middleware
+async def devices_site(req, handler):
+    """devices.<domain> through the proxy is the devices app: its / is the app, the rest is shared."""
+    if req.path == "/" and _hostname(req.headers.get("Host", "")).startswith("devices."):
+        return web.FileResponse(os.path.join(config.WEB_DIR, "devices", "index.html"))
+    return await handler(req)
 
 
 @web.middleware
@@ -1418,11 +1429,35 @@ async def _devices(req, s):
         await o.reconcile()
     vms = sorted((g for (kind, _), g in (await visible_guests(req, s)).items() if kind == "qemu"), key=lambda g: g["vmid"])
     can = await asyncio.gather(*(pve.can(s["ticket"], f"/vms/{g['vmid']}", "VM.Console") for g in vms))
+    hw = await asyncio.gather(*(pve.can(s["ticket"], f"/vms/{g['vmid']}", "VM.Config.HWType") for g in vms))
     cfg = req.app["cfg"].get("input") or {}
+    u = req.app["usb"]
+    if u.running is None or not u.state:
+        await u.reconcile()
+    # a USB device's keyboards and mice (evdev), so the page can show the dongle and what it brings
+    ports = {(r["unit"].get("usb") or {}).get("port"): r for r in [{"unit": st["unit"], "id": i} for i, st in o.state.items()]
+             if (r["unit"].get("usb") or {}).get("port")}
+    usb_rows = [{**r, "inputs": [ports[r["port"]]["id"]] if r["port"] in ports and r["bus"] ==
+                 ports[r["port"]]["unit"]["usb"]["bus"] else []} for r in u.rows()]
+    here = await here_of(req)
     return {"mode": cfg.get("mode", "evdev"), "hotkey": cfg.get("hotkey", "ctrl-ctrl"),
-            "admin": await pve.can(s["ticket"], "/", "Sys.Modify"), "devices": o.rows(),
+            "admin": await pve.can(s["ticket"], "/", "Sys.Modify"), "devices": o.rows(), "usb": usb_rows,
+            "bt": await req.app["bt_state"].get(), "here": here, "node": req.app["cfg"]["node"],
             "systems": [{"vmid": g["vmid"], "name": g.get("name") or str(g["vmid"]), "running": g.get("status") == "running",
-                         "can": bool(c)} for g, c in zip(vms, can)]}
+                         "can": bool(c), "can_usb": bool(h)} for g, c, h in zip(vms, can, hw)]}
+
+
+async def here_of(req):
+    """The system this browser runs in, when it is one of the host's VMs (by its address), else None."""
+    ip = client_ip(req)
+    try:
+        hit = (await req.app["guest_ips"].get()).get(ip)
+    except Exception as e:
+        log.debug("guest addresses: %s", e)
+        return None
+    if not hit or hit[0] != "qemu":
+        return None
+    return {"vmid": hit[1], "name": hit[2]}
 
 
 @routes.get("/api/devices")
@@ -1514,8 +1549,111 @@ async def devices_events(req):
 
 @routes.get("/devices")
 async def devices_page(req):
-    """The page to move keyboards and mice, made for a phone."""
-    return web.FileResponse(os.path.join(config.WEB_DIR, "devices.html"))
+    """The devices app (also at / on a devices.* site name)."""
+    return web.FileResponse(os.path.join(config.WEB_DIR, "devices", "index.html"))
+
+
+USB_REFUSED = {**REFUSED, "hub": "usb_hub"}
+
+
+@routes.post("/api/usb/{id}/owner")
+async def usb_owner(req):
+    """{"owner": "host" | vmid}: the whole USB device into a running VM, or back. Takes VM.Config.HWType
+    on the VM it goes to and the one it leaves (as Proxmox for a usbN line)."""
+    s = await session(req)
+    dev_id, u = req.match_info["id"], req.app["usb"]
+    try:
+        body = await req.json()
+    except ValueError:
+        body = None
+    to = body.get("owner") if isinstance(body, dict) else None
+    if to != "host":
+        if isinstance(to, bool) or not str(to).isdigit():
+            raise web.HTTPBadRequest(text='{"owner": "host" | vmid} expected')
+        to = int(to)
+        seen = await visible_guests(req, s)
+        if ("qemu", to) not in seen:
+            raise PVEError(409 if any(v == to for _, v in seen) else 403,
+                           i18n._("vm_not_running" if any(v == to for _, v in seen) else "forbidden"))
+        await require(req, s, "VM.Config.HWType", f"/vms/{to}")
+    st = u.state.get(dev_id)
+    if st and st["owner"] != "host":
+        await require(req, s, "VM.Config.HWType", f"/vms/{st['owner']}")
+    try:
+        await u.set_owner(dev_id, to)
+    except Refused as e:
+        raise PVEError(e.status, i18n._(USB_REFUSED.get(str(e), "device_unknown")))
+    req.app["owners"]._notify()
+    log.info("USB %s to %s by %s", dev_id, to, s["user"])
+    return web.json_response(await _devices(req, s))
+
+
+@routes.put("/api/usb/{id}/default")
+async def usb_default(req):
+    """{"vm": vmid | null}: the system a USB device goes to whenever it runs (usb.owners), for admins."""
+    s = await session(req)
+    await require(req, s, "Sys.Modify")
+    u = req.app["usb"]
+    if u.running is None or not u.state:
+        await u.reconcile()
+    st = u.state.get(req.match_info["id"])
+    if not st:
+        raise PVEError(404, i18n._("device_unknown"))
+    try:
+        body = await req.json()
+    except ValueError:
+        body = None
+    if not isinstance(body, dict) or "vm" not in body:
+        raise web.HTTPBadRequest(text='{"vm": vmid | null} expected')
+    key = st["dev"]["key"]
+    owners_map = dict((req.app["cfg"].get("usb") or {}).get("owners") or {})
+    owners_map.pop(f"{st['dev']['vid']}:{st['dev']['pid']}", None)
+    if body["vm"] is None:
+        owners_map.pop(key, None)
+    else:
+        owners_map[key] = {"vm": body["vm"]}
+    _, errors = settings.change({"usb.owners": owners_map})
+    if errors:
+        return web.json_response({"error": "; ".join(errors.values()), "errors": errors}, status=400)
+    apply_settings(req.app, ["usb.owners"])
+    await u.reconcile()
+    req.app["owners"]._notify()
+    return web.json_response(await _devices(req, s))
+
+
+BT_ACTIONS = ("pair", "connect", "disconnect", "remove")
+
+
+@routes.post("/api/bt/scan")
+async def bt_scan(req):
+    s = await session(req)
+    await require(req, s, "Sys.Modify", f"/nodes/{req.app['cfg']['node']}")
+    try:
+        await req.app["bt"].scan(8)
+    except BtError as e:
+        raise PVEError(409, str(e))
+    req.app["bt_state"].invalidate()
+    return web.json_response(await _devices(req, s))
+
+
+@routes.post("/api/bt/{mac}/{action}")
+async def bt_action(req):
+    s = await session(req)
+    await require(req, s, "Sys.Modify", f"/nodes/{req.app['cfg']['node']}")
+    action, mac = req.match_info["action"], req.match_info["mac"]
+    if action not in BT_ACTIONS:
+        raise web.HTTPNotFound()
+    try:
+        await getattr(req.app["bt"], action)(mac)
+    except ValueError:
+        raise web.HTTPBadRequest(text="not a Bluetooth address")
+    except BtError as e:
+        raise PVEError(409, str(e))
+    finally:
+        req.app["bt_state"].invalidate()
+    log.info("Bluetooth %s %s by %s", action, mac, s["user"])
+    req.app["owners"]._notify()
+    return web.json_response(await _devices(req, s))
 
 
 @routes.post("/api/launch")
@@ -1877,6 +2015,20 @@ async def on_startup(app):
 
     app["seats"] = Seats(cfg)
     app["owners"] = Owners(app)
+    app["usb"] = UsbOwners(app)
+    app["bt"] = Bluetooth()
+
+    async def bt_state():
+        return await app["bt"].state()
+    app["bt_state"] = Cached(bt_state, 5)
+
+    async def guest_ips():
+        """{ip: (type, vmid, name)} of the guests: live, last known, or from their config."""
+        res = await app["resources"].get()
+        live = await caddy.guest_ips(cfg["node"], res)
+        app["known_ips"].update(live)
+        return {**caddy.static_ips(res), **app["known_ips"], **live}
+    app["guest_ips"] = Cached(guest_ips, 60)
     app["input"] = Passer(app)
     app["power"] = Power(app)
     app["limits"] = Limits(app)
@@ -1886,6 +2038,7 @@ async def on_startup(app):
     app["tasks"] = [asyncio.create_task(app["stats"].loop()),
                     asyncio.create_task(app["launcher"].watch_loop()),
                     asyncio.create_task(app["owners"].loop()),
+                    asyncio.create_task(usb_loop(app)),
                     asyncio.create_task(app["power"].loop()),
                     asyncio.create_task(app["limits"].loop()),
                     asyncio.create_task(housekeeping_loop(app)),
@@ -1935,8 +2088,21 @@ async def housekeeping_loop(app):
             log.warning("housekeeping: %s", e)
 
 
+async def usb_loop(app, every=3):
+    """Whole USB devices where they should be: VMs started and stopped, devices plugged in and out."""
+    while True:
+        await asyncio.sleep(every)
+        try:
+            if await app["usb"].reconcile():
+                app["owners"]._notify()
+        except Exception as e:
+            log.debug("usb: %s", e)
+
+
 async def on_shutdown(app):
     app["stopping"].set()
+    # a stop that takes this long is stuck somewhere: say where, into the journal
+    faulthandler.dump_traceback_later(20, exit=False)
 
 
 async def on_cleanup(app):
@@ -1964,7 +2130,7 @@ async def _no_stale_code(req, resp):
 
 def make_app():
     errlog.setup()
-    app = web.Application(middlewares=[gate, errors, guard, features])
+    app = web.Application(middlewares=[gate, errors, guard, devices_site, features])
     app.on_response_prepare.append(_no_stale_code)
     app["cfg"] = config.load()
     app["code"] = {k: update.installed()[k] for k in ("version", "commit")}  # what this process runs

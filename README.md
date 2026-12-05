@@ -8,7 +8,7 @@ Plug a monitor into your Proxmox VE host and get a beautiful sign-in screen, a l
 of your homelab, your web services one click away, and a launcher that boots your desktop VMs
 straight onto the GPU that monitor is wired to.
 
-![version](https://img.shields.io/badge/version-0.10.2-ff8a3d)
+![version](https://img.shields.io/badge/version-0.11.0-ff8a3d)
 ![Proxmox VE](https://img.shields.io/badge/Proxmox%20VE-8%20%7C%209-e57000)
 ![python](https://img.shields.io/badge/python-3.10%2B-3776ab)
 ![no build step](https://img.shields.io/badge/frontend-no%20build%20step-4cc9f0)
@@ -93,8 +93,8 @@ signed in, so each person sees and controls exactly what PVE allows them to.
   devices and tries lending them to a VM for a few seconds.
 - **Keyboards and mice, each where you want it** (Bluetooth too). Every keyboard and mouse of the
   host is with the host or with one running system, and moves in a tap, without pairing again or
-  restarting anything: from a phone at `/devices` on the menu's address (*Sit at* moves all of them,
-  each one also alone) or from *Settings → Systems* on the host. A device may have a **default
+  restarting anything: in the devices app (`/devices` on the menu's address, or a site of its own such as
+  `devices.example.com` proxied to the menu) or from *Settings → Systems* on the host. A device may have a **default
   system**: while that system runs, the device is in it. Pair Bluetooth devices with the host once
   (`bluetoothctl`: `pair`, `trust`, `connect`); one that falls asleep goes back to the same system when
   it wakes. Inside, Windows and Linux see an ordinary keyboard and mouse with no drivers to install;
@@ -102,6 +102,14 @@ signed in, so each person sees and controls exactly what PVE allows them to.
   not reach them. A keyboard given alone comes back with its hotkey (both Ctrl). Moving a device
   takes `VM.Console` on the system it leaves and the one it goes to; defaults are for admins
   (`input.owners`). `tools/input_probe.py --owners` shows what is in each VM now.
+- **Every USB device, whole, and the host's Bluetooth.** The devices app lists every USB device of the
+  host as a tree (hubs, bus-port, vendor:product, speed, driver) and gives any of them to a running
+  system whole, on the fly (QEMU `usb-host`, nothing written into its config): a USB DAC, a stick, a
+  MIDI keyboard, or a Bluetooth adapter, so that Windows or Linux pairs headphones itself. A device
+  may have a default system (`usb.owners`, by vendor:product), e.g. a dongle that is always VM 102's.
+  It takes `VM.Config.HWType`, as Proxmox does for `usbN`. The host's own Bluetooth is there too:
+  scan, pair, connect, forget (admins). Opened from inside a system, the app knows which one it is
+  (by its address) and offers *Everything here*.
 - **Time limits of systems** (a child's VM): the hours it may run and minutes a day (`limits:`,
   *Settings → System → Limits*). Ten and two minutes before the end its monitor shows the menu's
   countdown for a few seconds; then the VM shuts down, and stops after the grace minutes. The limit

@@ -438,6 +438,87 @@ GRABBED = set()    # evdev nodes QEMU holds
 QEMU_OBJECTS = {}  # (vmid, object id) -> evdev node
 
 
+# The demo host's USB: the receiver, the pad and VM 102's keyboard above, a Bluetooth adapter,
+# a USB DAC, and a hub with a stick on it.
+def _usb(vid, pid, product, cls, *itfs, speed=12, serial="", maker=""):
+    return {"idVendor": vid, "idProduct": pid, "product": product, "manufacturer": maker, "serial": serial,
+            "speed": str(speed), "bDeviceClass": cls}, [{"bInterfaceClass": c, "driver": d} for c, d in itfs]
+
+
+USB_TREE = {
+    "1-3": _usb("046d", "c52b", "USB Receiver", "00", ("03", "usbhid"), ("03", "usbhid"), maker="Logitech"),
+    "1-4": _usb("045e", "0b12", "Xbox Controller", "ff", ("ff", "xpad"), maker="Microsoft"),
+    "1-5": _usb("046d", "c534", "K270", "00", ("03", "usbhid"), maker="Logitech"),
+    "1-6": _usb("8087", "0033", "", "e0", ("e0", "btusb"), ("e0", "btusb")),
+    "1-7": _usb("262a", "9302", "SMSL USB AUDIO", "00", ("01", "snd-usb-audio"), ("01", "snd-usb-audio"), speed=480),
+    "2-1": _usb("05e3", "0626", "USB3.1 Hub", "09", ("09", "hub"), speed=5000, maker="GenesysLogic"),
+    "2-1.2": _usb("0781", "5583", "Ultra Fit", "00", ("08", "usb-storage"), speed=5000, serial="4C530001", maker="SanDisk"),
+}
+USB_NAMES = {"8087": "Intel Corp.", "8087:0033": "AX211 Bluetooth"}
+
+
+def demo_usb_devices():
+    from . import usb
+    attrs = {}
+    for name, (dev, itfs) in USB_TREE.items():
+        attrs[name] = {**dev, "busnum": name.split("-")[0]}
+        for n, itf in enumerate(itfs):
+            attrs[f"{name}:1.{n}"] = itf
+    return usb.devices(attrs, USB_NAMES)
+
+
+# The demo host's Bluetooth: an adapter, a mouse that is paired, headphones nearby to find.
+BT = {"powered": True, "devices": {}}
+BT_NEAR = {"88:C9:E8:11:22:33": ("Sony WH-1000XM5", "audio-headset")}
+
+
+def _bt_reset():
+    BT["devices"] = {"E4:1A:2C:00:33:44": {"name": "MX Anywhere 3", "icon": "input-mouse", "paired": True,
+                                           "connected": True, "battery": 70}}
+
+
+_bt_reset()
+
+
+async def demo_bt_run(*args, timeout=30, check=True):
+    a = [x for x in args[1:] if not x.startswith("--") and not x.isdigit() and x != "NoInputNoOutput"]
+    devs = BT["devices"]
+    if a == ["show"]:
+        return f"Controller DC:56:7B:00:00:01 (public)\n\tAlias: {NODE}\n\tPowered: {'yes' if BT['powered'] else 'no'}\n\tDiscovering: no\n"
+    if a == ["devices"]:
+        return "".join(f"Device {m} {d['name']}\n" for m, d in devs.items())
+    if a[:1] == ["info"]:
+        d = devs.get(a[1])
+        if not d:
+            return f"Device {a[1]} not available\n"
+        yn = lambda v: "yes" if v else "no"
+        bat = f"\tBattery Percentage: 0x00 ({d['battery']})\n" if d.get("battery") is not None else ""
+        return (f"Device {a[1]} (public)\n\tName: {d['name']}\n\tIcon: {d['icon']}\n\tPaired: {yn(d['paired'])}\n"
+                f"\tTrusted: {yn(d['paired'])}\n\tConnected: {yn(d['connected'])}\n{bat}")
+    if a[:2] == ["scan", "on"]:
+        await asyncio.sleep(0.3)
+        for m, (name, icon) in BT_NEAR.items():
+            devs.setdefault(m, {"name": name, "icon": icon, "paired": False, "connected": False, "battery": None})
+        return "Discovery started\n"
+    if len(a) == 2 and a[0] in ("pair", "connect", "disconnect", "remove", "trust"):
+        d = devs.get(a[1])
+        if not d:
+            return f"Device {a[1]} not available\n"
+        if a[0] == "pair":
+            d["paired"] = True
+        elif a[0] == "connect":
+            d.update(connected=True, battery=d.get("battery") or 85)
+        elif a[0] == "disconnect":
+            d["connected"] = False
+        elif a[0] == "remove":
+            del devs[a[1]]
+        return "Changing succeeded\n"
+    if a[:1] == ["power"]:
+        BT["powered"] = a[1] == "on"
+        return "Changing power succeeded\n"
+    return ""
+
+
 def demo_units(node):
     from . import inputs
     return inputs.units(inputs.parse_devices(INPUT_DEVICES), INPUT_LINKS, {102: "usb0: host=046d:c534\n"}, NODE, {})
@@ -688,10 +769,14 @@ async def demo_reset(req):
     QEMU_LOG.clear()
     GRABBED.clear()
     QEMU_OBJECTS.clear()
+    _bt_reset()
     for vmid in list(A_app["app"]["input"].given) if "app" in A_app else []:
         A_app["app"]["input"].forget(vmid)
     if "app" in A_app:
         A_app["app"]["owners"].reset()
+        A_app["app"]["usb"].reset()
+        A_app["app"]["usb"].running = set()
+        A_app["app"]["bt_state"].invalidate()
         A_app["app"]["owners"].running = set()   # nothing of ours is left in the demo's QEMU
     if "app" in A_app:
         for sid in A_app["app"]["seats"].kiosk_seats():
@@ -721,6 +806,11 @@ def make_app():
     from . import inputs
     inputs.host_units = demo_units
     inputs.monitor = demo_monitor
+    from . import usb
+    usb.host_devices = demo_usb_devices
+    usb.vm_owned = lambda node: {102: {"ids": {"046d:c534"}, "ports": set()}}
+    from . import bt
+    bt._run = demo_bt_run
     inputs.Passer.grabbed = staticmethod(lambda path: path in GRABBED)
     G.pci_mappings = lambda: MAPPINGS
     G.local_node = lambda: NODE

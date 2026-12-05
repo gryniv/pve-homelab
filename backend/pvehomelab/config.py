@@ -34,6 +34,7 @@ DEFAULTS = {
     # Time limits of systems: {vmid: {hours: "16:00-19:00", daily_min: 90, grace_min: 5, exempt: "a@pve, b@pve"}}
     "limits": {},
     "kiosk": {"debug_port": 0},
+    "usb": {"owners": {}},     # {vendor:product[:serial]: {vm: vmid}}: a USB device's default system
     "update": {"repo": "", "channel": "release", "branch": "main", "auto": False, "check_hours": 6},
     "seats": {},
     "monitors": {},
