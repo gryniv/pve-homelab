@@ -53,6 +53,11 @@ input:
   hotkey: ctrl-ctrl           # QEMU's grab-toggle: ctrl-ctrl, alt-alt, shift-shift, meta-meta, scrolllock, ctrl-scrolllock
   gamepads: usb               # gamepads plugged into the VM as USB devices for the session; off
   devices: []                 # ids from Settings → Systems (1-3 for a USB port); empty = all of them
+  owners: {}                  # a keyboard's or mouse's default system: {"bt:e4:1a:2c:00:33:44": {vm: 102}}
+
+# USB devices given to a system whole (the devices page): a Bluetooth dongle that is always VM 102's.
+usb:
+  owners: {}                  # {"0489:e11c": {vm: 102}}; vendor:product, with :serial when two are alike
 
 caddy:
   ct: null                    # container running Caddy (its admin API must listen on localhost:2019)

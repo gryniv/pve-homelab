@@ -1,0 +1,256 @@
+10-0:1.0	bInterfaceClass	09
+10-0:1.0	bInterfaceNumber	00
+10-0:1.0	driver	hub
+1-0:1.0	bInterfaceClass	09
+1-0:1.0	bInterfaceNumber	00
+1-0:1.0	driver	hub
+11-0:1.0	bInterfaceClass	09
+11-0:1.0	bInterfaceNumber	00
+11-0:1.0	driver	hub
+1-5	idVendor	0424
+1-5	idProduct	2744
+1-5	manufacturer	Microchip Tech
+1-5	product	USB2744
+1-5	speed	480
+1-5	bDeviceClass	09
+1-5	busnum	1
+1-5	devnum	6
+1-5	maxchild	4
+1-5	driver	usb
+1-5:1.0	bInterfaceClass	09
+1-5:1.0	bInterfaceNumber	00
+1-5:1.0	driver	hub
+1-5.2	idVendor	0a67
+1-5.2	idProduct	11c0
+1-5.2	manufacturer	MU900
+1-5.2	product	MU900
+1-5.2	serial	20190805V001
+1-5.2	speed	12
+1-5.2	bDeviceClass	00
+1-5.2	busnum	1
+1-5.2	devnum	8
+1-5.2	maxchild	0
+1-5.2	driver	usb
+1-5.2:1.0	bInterfaceClass	01
+1-5.2:1.0	bInterfaceNumber	00
+1-5.2:1.0	driver	snd-usb-audio
+1-5.2:1.1	bInterfaceClass	01
+1-5.2:1.1	bInterfaceNumber	01
+1-5.2:1.1	driver	snd-usb-audio
+1-5.2:1.2	bInterfaceClass	01
+1-5.2:1.2	bInterfaceNumber	02
+1-5.2:1.2	driver	snd-usb-audio
+1-5.2:1.3	bInterfaceClass	03
+1-5.2:1.3	bInterfaceNumber	03
+1-5.2:1.3	driver	usbhid
+1-6	idVendor	0489
+1-6	idProduct	e11c
+1-6	speed	12
+1-6	bDeviceClass	e0
+1-6	busnum	1
+1-6	devnum	3
+1-6	maxchild	0
+1-6	driver	usb
+1-6:1.0	bInterfaceClass	e0
+1-6:1.0	bInterfaceNumber	00
+1-6:1.0	driver	btusb
+1-6:1.1	bInterfaceClass	e0
+1-6:1.1	bInterfaceNumber	01
+1-6:1.1	driver	btusb
+1-7	idVendor	0b05
+1-7	idProduct	19af
+1-7	manufacturer	AsusTek Computer Inc.
+1-7	product	AURA LED Controller
+1-7	serial	9876543210
+1-7	speed	12
+1-7	bDeviceClass	00
+1-7	busnum	1
+1-7	devnum	4
+1-7	maxchild	0
+1-7	driver	usb
+1-7:1.0	bInterfaceClass	ff
+1-7:1.0	bInterfaceNumber	00
+1-7:1.2	bInterfaceClass	03
+1-7:1.2	bInterfaceNumber	02
+1-7:1.2	driver	usbhid
+2-0:1.0	bInterfaceClass	09
+2-0:1.0	bInterfaceNumber	00
+2-0:1.0	driver	hub
+2-5	idVendor	0424
+2-5	idProduct	5744
+2-5	manufacturer	Microchip Tech
+2-5	product	USB5744
+2-5	speed	5000
+2-5	bDeviceClass	09
+2-5	busnum	2
+2-5	devnum	3
+2-5	maxchild	4
+2-5	driver	usb
+2-5:1.0	bInterfaceClass	09
+2-5:1.0	bInterfaceNumber	00
+2-5:1.0	driver	hub
+3-0:1.0	bInterfaceClass	09
+3-0:1.0	bInterfaceNumber	00
+3-0:1.0	driver	hub
+3-6	idVendor	19f5
+3-6	idProduct	2620
+3-6	manufacturer	NuPhy
+3-6	product	Air75 V3 Dongle
+3-6	serial	NuPhy Keybord 0720
+3-6	speed	12
+3-6	bDeviceClass	00
+3-6	busnum	3
+3-6	devnum	2
+3-6	maxchild	0
+3-6	driver	usb
+3-6:1.0	bInterfaceClass	03
+3-6:1.0	bInterfaceNumber	00
+3-6:1.0	driver	usbhid
+3-6:1.1	bInterfaceClass	03
+3-6:1.1	bInterfaceNumber	01
+3-6:1.1	driver	usbhid
+3-6:1.2	bInterfaceClass	03
+3-6:1.2	bInterfaceNumber	02
+3-6:1.2	driver	usbhid
+3-6:1.3	bInterfaceClass	03
+3-6:1.3	bInterfaceNumber	03
+3-6:1.3	driver	usbhid
+4-0:1.0	bInterfaceClass	09
+4-0:1.0	bInterfaceNumber	00
+4-0:1.0	driver	hub
+5-0:1.0	bInterfaceClass	09
+5-0:1.0	bInterfaceNumber	00
+5-0:1.0	driver	hub
+6-0:1.0	bInterfaceClass	09
+6-0:1.0	bInterfaceNumber	00
+6-0:1.0	driver	hub
+7-0:1.0	bInterfaceClass	09
+7-0:1.0	bInterfaceNumber	00
+7-0:1.0	driver	hub
+8-0:1.0	bInterfaceClass	09
+8-0:1.0	bInterfaceNumber	00
+8-0:1.0	driver	hub
+9-0:1.0	bInterfaceClass	09
+9-0:1.0	bInterfaceNumber	00
+9-0:1.0	driver	hub
+usb1	idVendor	1d6b
+usb1	idProduct	0002
+usb1	manufacturer	Linux 7.0.14-26-pve xhci-hcd
+usb1	product	xHCI Host Controller
+usb1	serial	0000:0d:00.0
+usb1	speed	480
+usb1	bDeviceClass	09
+usb1	busnum	1
+usb1	devnum	1
+usb1	maxchild	12
+usb1	driver	usb
+usb10	idVendor	1d6b
+usb10	idProduct	0003
+usb10	manufacturer	Linux 7.0.14-26-pve xhci-hcd
+usb10	product	xHCI Host Controller
+usb10	serial	0000:79:00.4
+usb10	speed	10000
+usb10	bDeviceClass	09
+usb10	busnum	10
+usb10	devnum	1
+usb10	maxchild	2
+usb10	driver	usb
+usb11	idVendor	1d6b
+usb11	idProduct	0002
+usb11	manufacturer	Linux 7.0.14-26-pve xhci-hcd
+usb11	product	xHCI Host Controller
+usb11	serial	0000:7a:00.0
+usb11	speed	480
+usb11	bDeviceClass	09
+usb11	busnum	11
+usb11	devnum	1
+usb11	maxchild	1
+usb11	driver	usb
+usb2	idVendor	1d6b
+usb2	idProduct	0003
+usb2	manufacturer	Linux 7.0.14-26-pve xhci-hcd
+usb2	product	xHCI Host Controller
+usb2	serial	0000:0d:00.0
+usb2	speed	20000
+usb2	bDeviceClass	09
+usb2	busnum	2
+usb2	devnum	1
+usb2	maxchild	5
+usb2	driver	usb
+usb3	idVendor	1d6b
+usb3	idProduct	0002
+usb3	manufacturer	Linux 7.0.14-26-pve xhci-hcd
+usb3	product	xHCI Host Controller
+usb3	serial	0000:0f:00.0
+usb3	speed	480
+usb3	bDeviceClass	09
+usb3	busnum	3
+usb3	devnum	1
+usb3	maxchild	12
+usb3	driver	usb
+usb4	idVendor	1d6b
+usb4	idProduct	0003
+usb4	manufacturer	Linux 7.0.14-26-pve xhci-hcd
+usb4	product	xHCI Host Controller
+usb4	serial	0000:0f:00.0
+usb4	speed	20000
+usb4	bDeviceClass	09
+usb4	busnum	4
+usb4	devnum	1
+usb4	maxchild	5
+usb4	driver	usb
+usb5	idVendor	1d6b
+usb5	idProduct	0002
+usb5	manufacturer	Linux 7.0.14-26-pve xhci-hcd
+usb5	product	xHCI Host Controller
+usb5	serial	0000:77:00.0
+usb5	speed	480
+usb5	bDeviceClass	09
+usb5	busnum	5
+usb5	devnum	1
+usb5	maxchild	2
+usb5	driver	usb
+usb6	idVendor	1d6b
+usb6	idProduct	0003
+usb6	manufacturer	Linux 7.0.14-26-pve xhci-hcd
+usb6	product	xHCI Host Controller
+usb6	serial	0000:77:00.0
+usb6	speed	20000
+usb6	bDeviceClass	09
+usb6	busnum	6
+usb6	devnum	1
+usb6	maxchild	2
+usb6	driver	usb
+usb7	idVendor	1d6b
+usb7	idProduct	0002
+usb7	manufacturer	Linux 7.0.14-26-pve xhci-hcd
+usb7	product	xHCI Host Controller
+usb7	serial	0000:79:00.3
+usb7	speed	480
+usb7	bDeviceClass	09
+usb7	busnum	7
+usb7	devnum	1
+usb7	maxchild	2
+usb7	driver	usb
+usb8	idVendor	1d6b
+usb8	idProduct	0003
+usb8	manufacturer	Linux 7.0.14-26-pve xhci-hcd
+usb8	product	xHCI Host Controller
+usb8	serial	0000:79:00.3
+usb8	speed	10000
+usb8	bDeviceClass	09
+usb8	busnum	8
+usb8	devnum	1
+usb8	maxchild	2
+usb8	driver	usb
+usb9	idVendor	1d6b
+usb9	idProduct	0002
+usb9	manufacturer	Linux 7.0.14-26-pve xhci-hcd
+usb9	product	xHCI Host Controller
+usb9	serial	0000:79:00.4
+usb9	speed	480
+usb9	bDeviceClass	09
+usb9	busnum	9
+usb9	devnum	1
+usb9	maxchild	2
+usb9	driver	usb
