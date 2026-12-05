@@ -19,6 +19,7 @@ from .util import log, pvesh_create
 
 MAC = re.compile(r"(?:^|,)\w+=([0-9A-Fa-f]{2}(?::[0-9A-Fa-f]{2}){5})")
 EVERY = 60     # s between two starts of one VM
+START_TIMEOUT = 300   # s a start may take (hookscripts, GPU handover)
 
 
 def parse_magic(data):
@@ -69,6 +70,7 @@ class WolServer:
         self.app = app
         self.transports = []
         self.last = {}         # vmid -> time it was last started this way
+        self.starting = set()    # VMs being started now: Moonlight sends several packets at once
         self.macs = vm_macs
 
     def cfg(self):
@@ -112,9 +114,16 @@ class WolServer:
         if vmid is None or vmid not in (c.get("vms") or []) or not self._allowed_from(ip):
             log.info("Wake-on-LAN from %s for %s: not for a listed VM, or not from a listed network", ip, mac)
             return None
-        now = time.time()
-        if now - self.last.get(vmid, 0) < EVERY:
+        # taken at once, before anything is awaited: the other packets of the same burst find it taken
+        if vmid in self.starting or time.time() - self.last.get(vmid, 0) < EVERY:
             return None
+        self.starting.add(vmid)
+        try:
+            return await self._start(vmid, ip)
+        finally:
+            self.starting.discard(vmid)
+
+    async def _start(self, vmid, ip):
         running = await self.app["running"](fresh=True)
         if vmid in running:
             return None
@@ -127,8 +136,15 @@ class WolServer:
         if limits and not limits.may_start(vmid):
             log.info("Wake-on-LAN for VM %s: outside its allowed time", vmid)
             return None
-        self.last[vmid] = now
         log.info("Wake-on-LAN from %s: starting VM %s", ip, vmid)
-        await pvesh_create(f"/nodes/{self.app['cfg']['node']}/qemu/{vmid}/status/start")
-        self.app["resources"].invalidate()
+        try:
+            # pvesh waits for the start task; a GPU VM's hookscript may take a minute before QEMU runs,
+            # and killing pvesh would kill the start with it
+            await pvesh_create(f"/nodes/{self.app['cfg']['node']}/qemu/{vmid}/status/start", timeout=START_TIMEOUT)
+        except Exception as e:
+            log.warning("Wake-on-LAN for VM %s: the start failed: %s", vmid, e)
+            return None
+        finally:
+            self.app["resources"].invalidate()
+        self.last[vmid] = time.time()
         return vmid

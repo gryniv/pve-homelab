@@ -487,7 +487,7 @@ function renderSystems() {
       <button class="play${run ? ' go' : ''}" type="button" data-sys="${i}" data-move="systems" data-key="${vm.vmid}" title="${esc(t(run ? 'sys.go' : 'sys.start', { name: vm.name }))}">
         <svg><use href="#${run ? 'i-arrow' : 'i-play'}"/></svg></button></div>`;
   }).join('');
-  $$('[data-sys]').forEach((b) => (b.onclick = () => launch.open(st.sysView[+b.dataset.sys], b)));
+  $$('[data-sys]', el).forEach((b) => (b.onclick = () => launch.open(st.sysView[+b.dataset.sys], b)));
 }
 
 function renderServices() {

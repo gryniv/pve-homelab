@@ -1,10 +1,14 @@
+import faulthandler
 import logging
+import signal
 
 from aiohttp import web
 
 from .app import make_app
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+# `kill -USR1 <pid>`: where every thread is now, into the journal (a backend that won't stop)
+faulthandler.register(signal.SIGUSR1, all_threads=True)
 
 app = make_app()
 host, port = app["cfg"]["listen"].rsplit(":", 1)
