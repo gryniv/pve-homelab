@@ -1,0 +1,4 @@
+.A .w[data-w="brightness"] .br{display:flex;align-items:center;gap:.6em}
+.A .w[data-w="brightness"] .br svg{width:1.3em;height:1.3em;flex:none;color:var(--acc-text)}
+.A .w[data-w="brightness"] .br input{flex:1;min-width:0;accent-color:var(--acc)}
+.A .w[data-w="brightness"] .br output{font-size:.85em;min-width:3em;text-align:right;font-variant-numeric:tabular-nums}

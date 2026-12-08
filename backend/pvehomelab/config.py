@@ -38,6 +38,10 @@ DEFAULTS = {
     "update": {"repo": "", "channel": "release", "branch": "main", "auto": False, "check_hours": 6},
     "seats": {},
     "monitors": {},
+    # Systems that may set a monitor's brightness over the network (the GNOME extension in
+    # guest/gnome-brightness): [{name, key, monitor?}]; the key is a secret of 16+ characters,
+    # sent as "Authorization: Bearer <key>"; monitor: an id under monitors (default: the first).
+    "brightness_keys": [],
     "launch": {"assign_gpu": True, "allow_igpu": False, "return_to_menu": True, "follow_start": "boot", "sunshine": False},
     # The keyboard, mouse and gamepads of a screen on the host go into a system with its monitor:
     # mode evdev (keyboard and mouse; both Ctrl give them back) or off; devices: [] = all of them.
