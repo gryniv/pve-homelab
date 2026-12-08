@@ -8,7 +8,7 @@ Plug a monitor into your Proxmox VE host and get a beautiful sign-in screen, a l
 of your homelab, your web services one click away, and a launcher that boots your desktop VMs
 straight onto the GPU that monitor is wired to.
 
-![version](https://img.shields.io/badge/version-0.11.2-ff8a3d)
+![version](https://img.shields.io/badge/version-0.12.0-ff8a3d)
 ![Proxmox VE](https://img.shields.io/badge/Proxmox%20VE-8%20%7C%209-e57000)
 ![python](https://img.shields.io/badge/python-3.10%2B-3776ab)
 ![no build step](https://img.shields.io/badge/frontend-no%20build%20step-4cc9f0)
@@ -183,6 +183,7 @@ settings form (⚙) and a live preview:
 | Links | your own bookmarks, opened as tabs | links |
 | Note | your text | heading, text |
 | Quick actions | PVE web UI, screensaver, reboot, shut down | buttons |
+| Brightness | the brightness of this screen's monitor over DDC/CI (only on the screens of the host) | |
 
 **Your own widgets** sit next to these: `/etc/pve-homelab/widgets/<id>/widget.js` on the host
 (updates leave it alone), or installed by an admin from *Settings → Dashboard → My widgets*.
@@ -373,7 +374,19 @@ After installing:
    **VMs can wake on a packet too:** with `wol_listen: {enabled: true, vms: [102]}` a Wake-on-LAN
    packet for VM 102's network card (Moonlight's *Wake PC*, a phone app) starts it, as long as its
    GPU is free. Only the listed VMs, from `wol_listen.from` networks; UDP 9. It never switches a monitor.
-6. Apply the changes with `systemctl restart pve-homelab 'pve-homelab-kiosk@*'`.
+6. **Brightness from a VM, as on a laptop.** A Linux VM with GNOME 50 gets GNOME's own Brightness
+   slider, brightness keys and on-screen level for the monitor (the host sets it over DDC/CI). The
+   VM needs a key, and the backend has to listen beyond loopback (`listen: 0.0.0.0:8900`):
+   ```yaml
+   brightness_keys:
+     - {name: doc-pc, key: "<openssl rand -hex 24>"}   # monitor: main (default: the first)
+   ```
+   then, in the VM: `guest/gnome-brightness/install.sh http://<host>:8900 <key>` and sign in again.
+   It works whichever input the monitor shows, also while a system sits on the discrete GPU: the
+   host talks over the cable of its own GPU. See [guest/gnome-brightness](guest/gnome-brightness/README.md).
+   **Windows VMs** with a passed-through GPU set it themselves over that GPU's cable: Twinkle Tray,
+   installed by [guest/windows/install-brightness.ps1](guest/windows/README.md).
+7. Apply the changes with `systemctl restart pve-homelab 'pve-homelab-kiosk@*'`.
 
 Every option is explained in [`etc/config.example.yaml`](etc/config.example.yaml).
 

@@ -38,6 +38,12 @@ monitors:
       "0000:79:00.0": 0x11    # HDMI-1: the menu
       "0000:02:00.0": 0x0f    # DisplayPort-1: discrete GPU for VMs
 
+# Systems that may set a monitor's brightness (guest/gnome-brightness: GNOME's own slider in a VM).
+# key: a secret of 16+ characters (openssl rand -hex 24); monitor: an id above (default: the first).
+# Needs listen: 0.0.0.0:8900; the key alone lets a caller in, and only to /api/guest/brightness.
+brightness_keys: []
+#  - {name: doc-pc, key: "…", monitor: main}
+
 launch:
   assign_gpu: true            # write the chosen GPU into the VM config before start
   allow_igpu: false           # true = pass the seat GPU through entirely (otherwise VirGL inside the menu)

@@ -138,6 +138,7 @@ NOT_IN_MENU = {
     "seats": "found by setup on install; Settings → System shows them",
     "monitors": "found by setup; DDC input codes are edited with the monitor test",
     "update.branch": "for the main channel only, by hand",
+    "brightness_keys": "secrets of the systems that set the brightness: config.yaml by hand",
 }
 
 

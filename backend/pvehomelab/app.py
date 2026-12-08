@@ -154,7 +154,7 @@ def allowed_hosts(app):
 async def gate(req, handler):
     """The backend listens beyond loopback only for the reverse proxy (web.allow_from): any other
     caller is refused before anything else looks at the request."""
-    if is_remote(req):
+    if is_remote(req) and not req.path.startswith("/api/guest/"):   # /api/guest/: a key of its own
         w = req.app["cfg"]["web"]
         try:
             ip = ipaddress.ip_address(peer(req))
@@ -1378,6 +1378,59 @@ async def seat_activity(req):
     return web.json_response({"screen": req.app["seats"].get(sid).get("screen", "on")})
 
 
+# ---------------- the brightness of a monitor (DDC/CI, VCP 0x10) ----------------
+async def _brightness_reply(req, mon):
+    ddc = req.app["ddc"]
+    if req.method == "PUT":
+        body = await req.json()
+        value = body.get("value") if isinstance(body, dict) else None
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise web.HTTPBadRequest(text='{"value": <number>} expected')
+        return web.json_response({"monitor": mon, **await ddc.set_brightness(mon, value)})
+    return web.json_response({"monitor": mon, **await ddc.brightness(mon)})
+
+
+@routes.get("/api/seat/brightness")
+@routes.put("/api/seat/brightness")
+async def seat_brightness(req):
+    """The brightness of this screen's monitor, for whoever sits at it (no sign-in, as with the
+    monitor's own buttons). 404: the seat has no monitor the menu reaches over DDC."""
+    sid = local_kiosk_seat(req)
+    mon = req.app["ddc"].monitor_for_gpu(req.app["cfg"]["seats"][sid]["gpu"])
+    if not mon:
+        raise web.HTTPNotFound(text="no DDC monitor on this screen")
+    return await _brightness_reply(req, mon)
+
+
+def guest_key(req):
+    """The brightness_keys row whose key the request carries ("Authorization: Bearer <key>"), or 401.
+    gate lets /api/guest/ through from anywhere: this is its only check."""
+    auth = req.headers.get("Authorization", "")
+    given = auth[7:].strip() if auth[:7].lower() == "bearer " else ""
+    found = None
+    for row in req.app["cfg"].get("brightness_keys") or []:
+        key = str((row or {}).get("key") or "")
+        if len(key) >= 16 and given and secrets.compare_digest(given.encode(), key.encode()):
+            found = row
+    if not found:
+        raise web.HTTPUnauthorized(text="key expected")
+    return found
+
+
+@routes.get("/api/guest/brightness")
+@routes.put("/api/guest/brightness")
+async def guest_brightness(req):
+    """The brightness of a monitor, for a system holding a key (a VM's own brightness slider)."""
+    row = guest_key(req)
+    ddc = req.app["ddc"]
+    mon = str(row.get("monitor") or ddc.default_monitor() or "")
+    if mon not in ddc.monitors:
+        raise web.HTTPNotFound(text="no such monitor")
+    if req.method == "PUT":
+        log.debug("brightness from %s (%s)", row.get("name") or "?", peer(req))
+    return await _brightness_reply(req, mon)
+
+
 @routes.post("/api/seat/focus")
 async def seat_focus(req):
     """{"to": "menu" | "vm" | <vmid>}: the monitor to the menu (whoever sits there, signed in or not),
@@ -1960,7 +2013,7 @@ async def on_startup(app):
         cfg["seats"].setdefault("web", {"title": "Browser", "gpu": None, "kiosk": False, "remote": True})
     app["pve"] = PVE()
     app["stats"] = HostStats()
-    app["ddc"] = DDC(cfg["monitors"])
+    app["ddc"] = DDC(cfg["monitors"], stay={s["gpu"] for s in cfg["seats"].values() if s.get("gpu")})
     app["sessions"] = {}
     app["consoles"] = {}
     app["host_ip"] = _host_ip()

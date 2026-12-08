@@ -549,6 +549,17 @@ async def switch_input(self, mon, pci):
     return True
 
 
+VCP = {}   # (monitor, code) -> value: the demo monitor's DDC features
+
+
+async def demo_getvcp(self, mon, code):
+    return VCP.get((mon, code), 70), 100
+
+
+async def demo_setvcp(self, mon, code, value):
+    VCP[(mon, code)] = int(value)
+
+
 async def demo_power(self, mon, on):
     log.info("demo: monitor %s %s (DDC skipped)", mon, "on" if on else "dark")
     return True
@@ -767,6 +778,9 @@ async def demo_reset(req):
     DISCOVERED[:] = copy.deepcopy(found)
     STATE.update(weather="", update=True, added=[], fail=None, apt_checked=APT_CHECKED)
     QEMU_LOG.clear()
+    VCP.clear()
+    if "app" in A_app:
+        A_app["app"]["ddc"]._bright.clear()
     GRABBED.clear()
     QEMU_OBJECTS.clear()
     _bt_reset()
@@ -816,6 +830,8 @@ def make_app():
     G.local_node = lambda: NODE
     DDC.switch_to_gpu = switch_input
     DDC.power = demo_power
+    DDC._getvcp = demo_getvcp
+    DDC._setvcp = demo_setvcp
     weather.get = demo_weather
     wol.send = demo_wake
     update.status = demo_update_status

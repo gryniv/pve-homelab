@@ -1,0 +1,8 @@
+{
+  "uuid": "pvehomelab-brightness@gryniv.github.io",
+  "name": "PVE Homelab brightness",
+  "description": "The brightness of the monitor of a Proxmox host, in GNOME's own brightness slider and keys. The host sets it over DDC/CI (PVE Homelab, /api/guest/brightness). Settings: ~/.config/pve-homelab/brightness.json",
+  "shell-version": ["50"],
+  "url": "https://github.com/gryniv/pve-homelab",
+  "version": 1
+}
