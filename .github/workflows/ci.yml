@@ -53,6 +53,6 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: bash -n
-        run: for f in install.sh update.sh uninstall.sh demo.sh kiosk/kiosk.sh; do bash -n "$f"; done
+        run: for f in install.sh update.sh uninstall.sh demo.sh kiosk/kiosk.sh hooks/*.sh hooks/*/files/*.sh hooks/gpu-share/files/asr-mode; do bash -n "$f"; done
       - name: shellcheck
-        run: shellcheck -S error install.sh update.sh uninstall.sh demo.sh kiosk/kiosk.sh
+        run: shellcheck -S error install.sh update.sh uninstall.sh demo.sh kiosk/kiosk.sh hooks/hooks.sh hooks/gpu-share/files/gpu-share.sh hooks/gpu-share/files/asr-mode hooks/hibernate-vms/files/pve-hibernate-all.sh

@@ -8,7 +8,7 @@ Plug a monitor into your Proxmox VE host and get a beautiful sign-in screen, a l
 of your homelab, your web services one click away, and a launcher that boots your desktop VMs
 straight onto the GPU that monitor is wired to.
 
-![version](https://img.shields.io/badge/version-0.12.2-ff8a3d)
+![version](https://img.shields.io/badge/version-0.13.0-ff8a3d)
 ![Proxmox VE](https://img.shields.io/badge/Proxmox%20VE-8%20%7C%209-e57000)
 ![python](https://img.shields.io/badge/python-3.10%2B-3776ab)
 ![no build step](https://img.shields.io/badge/frontend-no%20build%20step-4cc9f0)
@@ -424,6 +424,14 @@ update:
 ```
 
 By hand: `./update.sh` in the clone, or `PYTHONPATH=/opt/pve-homelab/backend python3 -m pvehomelab.update check|apply`.
+
+### Hooks outside the menu
+
+What the homelab needs beyond the menu (a GPU shared between Windows VMs and a container, the speech
+model unloaded when idle, the GPU driver's memory pool capped, VMs hibernated on shutdown, the devices
+site in Caddy, one cursor in a Linux guest) is in [hooks/](hooks/README.md): each one described, and
+put in place with `/opt/pve-homelab/hooks/hooks.sh install <hook>`. The host's own values live in
+`/etc/pve-homelab/hooks.env`.
 
 ## Keys
 

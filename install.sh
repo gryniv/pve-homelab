@@ -79,7 +79,7 @@ install -d /etc/pve-homelab/users /etc/pve-homelab/designs /etc/pve-homelab/widg
 NEW=/opt/pve-homelab.new
 rm -rf "$NEW"
 install -d "$NEW"
-cp -r backend web designs kiosk "$NEW"/
+cp -r backend web designs kiosk hooks "$NEW"/
 [ -f VERSION ] && cp VERSION "$NEW"/
 # What is installed and where it came from, for the updater (see backend/pvehomelab/update.py).
 COMMIT="${PVEHOMELAB_COMMIT:-$(git rev-parse HEAD 2>/dev/null || true)}"

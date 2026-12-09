@@ -1,0 +1,18 @@
+#!/bin/bash
+# asr-mode gpu|cpu|auto: runs the wanted WhisperX (compose services whisperx-gpu / whisperx-cpu,
+# profiles gpu / cpu) and stops the other. auto: gpu when nvidia-smi sees the card, else cpu.
+# A running transcription is cut. Lives in the container, next to its docker-compose.yml.
+set -euo pipefail
+cd "$(dirname "$(readlink -f "$0")")"
+mode=${1:-auto}
+if [ "$mode" = auto ]; then
+  if nvidia-smi -L >/dev/null 2>&1; then mode=gpu; else mode=cpu; fi
+fi
+case $mode in
+  gpu) other=cpu ;;
+  cpu) other=gpu ;;
+  *) echo "usage: asr-mode gpu|cpu|auto" >&2; exit 2 ;;
+esac
+docker compose --profile "$other" rm -sf "whisperx-$other" >/dev/null 2>&1 || true
+docker compose --profile "$mode" up -d "whisperx-$mode"
+echo "asr-mode: $mode"
