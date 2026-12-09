@@ -8,7 +8,7 @@ Plug a monitor into your Proxmox VE host and get a beautiful sign-in screen, a l
 of your homelab, your web services one click away, and a launcher that boots your desktop VMs
 straight onto the GPU that monitor is wired to.
 
-![version](https://img.shields.io/badge/version-0.12.0-ff8a3d)
+![version](https://img.shields.io/badge/version-0.12.1-ff8a3d)
 ![Proxmox VE](https://img.shields.io/badge/Proxmox%20VE-8%20%7C%209-e57000)
 ![python](https://img.shields.io/badge/python-3.10%2B-3776ab)
 ![no build step](https://img.shields.io/badge/frontend-no%20build%20step-4cc9f0)
@@ -110,6 +110,10 @@ signed in, so each person sees and controls exactly what PVE allows them to.
   It takes `VM.Config.HWType`, as Proxmox does for `usbN`. The host's own Bluetooth is there too:
   scan, pair, connect, forget (admins). Opened from inside a system, the app knows which one it is
   (by its address) and offers *Everything here*.
+- **One cursor in a system shown inside the menu.** While the host's mouse is in the VM on screen
+  (VirGL, through noVNC), the menu hides its own cursor over it. The guest's cursor shows only if the
+  guest draws it into its picture: on GNOME, put `MUTTER_DEBUG_DISABLE_HW_CURSORS=1` into
+  `~/.config/environment.d/90-sw-cursor.conf` and sign in again.
 - **Time limits of systems** (a child's VM): the hours it may run and minutes a day (`limits:`,
   *Settings → System → Limits*). Ten and two minutes before the end its monitor shows the menu's
   countdown for a few seconds; then the VM shuts down, and stops after the grace minutes. The limit
