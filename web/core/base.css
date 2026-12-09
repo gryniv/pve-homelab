@@ -379,7 +379,7 @@ html,body{margin:0;height:100%;background:#05080e}
 .A .away-note{font-size:2.2em;color:#f5c451;font-weight:700;margin:.4em 0}
 .A .away-box h2{color:#e8edf3;margin:.4em 0;font-family:var(--font-display,var(--display))}
 .A #vnc{position:absolute;inset:0}
-.A .scr-console.lent,.A .scr-console.lent *{cursor:none!important}
+.A .scr-console.lent,.A .scr-console.lent *,.A .scr-console.idle,.A .scr-console.idle *{cursor:none!important}
 .A .cbar{position:absolute;left:1em;bottom:1em;display:flex;gap:.7em;align-items:center;font-size:.85em;opacity:.35;transition:opacity .2s;
   background:rgba(10,14,20,.7);border:1px solid var(--edge);border-radius:.8em;padding:.35em .5em .35em .35em;backdrop-filter:blur(.6em)}
 .A .cbar:hover,.A .cbar:focus-within{opacity:1}
